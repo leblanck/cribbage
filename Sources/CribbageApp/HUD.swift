@@ -313,6 +313,10 @@ struct EventLog: View {
                 .onChange(of: events.last?.id) { _, id in
                     withAnimation { proxy.scrollTo(id, anchor: .bottom) }
                 }
+                .onAppear {
+                    // Show the latest entries straight away, e.g. after resuming a saved game.
+                    DispatchQueue.main.async { proxy.scrollTo(events.last?.id, anchor: .bottom) }
+                }
             }
         }
         .padding(12)

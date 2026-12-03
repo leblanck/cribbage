@@ -7,6 +7,10 @@ import SwiftUI
 enum Main {
     @MainActor static func main() {
         let args = CommandLine.arguments
+        if args.contains("--write-demo-save") {
+            SnapshotTool.writeDemoSave()
+            return
+        }
         if let i = args.firstIndex(of: "--coach-snapshot"), i + 1 < args.count {
             SnapshotTool.renderPeggingCoach(output: args[i + 1])
             return
@@ -119,6 +123,52 @@ enum SnapshotTool {
               let png = rep.representation(using: .png, properties: [:]) else { return }
         try? png.write(to: URL(fileURLWithPath: output))
         print("wrote \(output) — phase \(game.phase), scores \(game.scores)")
+    }
+
+    /// Writes a saved game paused at a photogenic moment (mid-game, your turn to peg with choices),
+    /// so launching the app opens straight into it. Used for README screenshots.
+    static func writeDemoSave() {
+        let ai = CribbageAI(difficulty: .hard)
+        for seed in UInt64(1)...500 {
+            var rng = SeededGenerator(seed: seed)
+            var game = CribbageGame(seed: seed)
+            game.startNewGame(firstDealer: .computer)
+            // Play whole hands until both players are well around the board.
+            while game.phase != .gameOver, min(game.score(.human), game.score(.computer)) < 35 || game.phase != .discarding {
+                switch game.phase {
+                case .discarding:
+                    for p in PlayerID.allCases where !game.hasDiscarded(p) {
+                        game.discard(ai.chooseDiscard(hand: game.hands[p]!, isDealer: game.dealer == p, using: &rng), by: p)
+                    }
+                case .cutting: game.cutStarter()
+                case .pegging:
+                    let p = game.turn
+                    if game.needsGo(p) { game.sayGo(by: p) } else { game.play(ai.choosePlay(in: game, for: p, using: &rng)!, by: p) }
+                case .counting: game.advanceCount()
+                case .handOver: game.nextHand()
+                default: break
+                }
+            }
+            guard game.phase == .discarding, max(game.score(.human), game.score(.computer)) < 80 else { continue }
+            for p in PlayerID.allCases {
+                game.discard(ai.chooseDiscard(hand: game.hands[p]!, isDealer: game.dealer == p, using: &rng), by: p)
+            }
+            game.cutStarter()
+            // Advance the play until it's the human's turn with a real choice and cards on the table.
+            var steps = 0
+            while game.phase == .pegging, steps < 12 {
+                if game.turn == .human, game.currentPlays.count >= 2, ai.analyzePlays(in: game, for: .human).count >= 2 { break }
+                let p = game.turn
+                if game.needsGo(p) { game.sayGo(by: p) } else { game.play(ai.choosePlay(in: game, for: p, using: &rng)!, by: p) }
+                steps += 1
+            }
+            guard game.phase == .pegging, game.turn == .human, game.currentPlays.count >= 2,
+                  ai.analyzePlays(in: game, for: .human).count >= 2 else { continue }
+            Storage.saveGame(Storage.SavedGame(game: game, lastProcessedEvent: game.events.last?.id ?? -1))
+            print("wrote demo save (seed \(seed)): scores \(game.score(.human))–\(game.score(.computer)), count \(game.count)")
+            return
+        }
+        print("no suitable demo position found")
     }
 
     /// Renders the pegging-hint panel for a scripted position where the human has a real choice.

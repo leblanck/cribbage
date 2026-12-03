@@ -1,6 +1,14 @@
-# Cribbage
+<p align="center">
+  <img src="icon.png" alt="Cribbage icon" width="160">
+</p>
+
+<h1 align="center">Cribbage</h1>
 
 A macOS cribbage game in SwiftUI and SceneKit. You play one-on-one against a computer opponent on a 3D table with a wooden board, pegs and animated cards.
+
+<p align="center">
+  <img src="docs/screenshot.jpg" alt="Cribbage running: the 3D table mid-hand, with the coach suggesting a play">
+</p>
 
 ## Run
 
@@ -52,7 +60,7 @@ Standard two-player six-card cribbage to 121:
 - `Sources/CribbageApp`: SwiftUI app. `TableScene` builds the 3D scene and lays out cards and pegs from game state. `CardArt` draws card faces and the felt/wood textures procedurally. `GameController` handles the opponent's turns and timing.
 - `SoundEngine` synthesizes every sound effect at runtime with AVAudioEngine, so the app ships no audio files.
 - `scripts/make-icon.swift` turns `icon.png` into `AppIcon.icns`, placing it in the standard macOS rounded-square shape. `build-app.sh` runs it automatically.
-- `Cribbage --snapshot out.png --stage discard|pegging|crib [--size WxH]` renders the 3D table offscreen. `Cribbage --coach-snapshot out.png` renders the pegging-hint panel. Both are useful for visual checks.
+- `Cribbage --snapshot out.png --stage discard|pegging|crib [--size WxH]` renders the 3D table offscreen. `Cribbage --coach-snapshot out.png` renders the pegging-hint panel. `Cribbage --write-demo-save` replaces the saved game with a scripted mid-game position, so the app opens straight into it (this is how `docs/screenshot.jpg` was taken; back up your `savegame.json` first). These are useful for visual checks.
 
 ## AI
 
