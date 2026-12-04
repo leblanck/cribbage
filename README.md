@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="icon.png" alt="Cribbage icon" width="160">
-</p>
-
 <h1 align="center">Cribbage</h1>
 
 A macOS cribbage game in SwiftUI and SceneKit. You play one-on-one against a computer opponent on a 3D table with a wooden board, pegs and animated cards.
