@@ -108,6 +108,11 @@ enum SnapshotTool {
 
         let table = TableScene()
         table.update(TableInput(game: game, selection: selection, playable: Set(game.playableCards(for: .human))), animated: false)
+        if CommandLine.arguments.contains("--score-labels") {
+            // Show what the floating "+N" labels look like, frozen mid-flight.
+            table.showScoreLabel(points: 2, for: .human, atScore: game.score(.human), animated: false)
+            table.showScoreLabel(points: 12, for: .computer, atScore: game.score(.computer), animated: false)
+        }
 
         let renderer = SCNRenderer(device: MTLCreateSystemDefaultDevice(), options: nil)
         renderer.scene = table.scene

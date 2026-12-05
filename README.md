@@ -74,7 +74,7 @@ The AI never looks at your hand.
 - [ ] **Game speed setting:** control how long the computer pauses before each move.
 - [ ] **Auto-advance through the counting:** an option to skip pressing Continue after each count.
 - [ ] **Keyboard play:** keys 1–6 to select and play cards.
-- [ ] **Floating score labels:** a "+2" above the board when a peg moves.
+- [x] **Floating score labels:** a "+2" above the board when a peg moves.
 - [ ] **Colorblind-friendly pegs:** an alternative to the red and blue pegs.
 
 ### Bigger projects

@@ -189,6 +189,9 @@ final class TableScene {
     private var pegs: [PlayerID: [SCNNode]] = [:]
     private var pegScores: [PlayerID: [Int]] = [.human: [0, 0], .computer: [0, 0]]
     private var lastDeck: Set<Int> = Set(0..<52)
+    /// Scores last shown on the board, used to work out how many points a peg move represents.
+    private var labelScores: [PlayerID: Int] = [.human: 0, .computer: 0]
+    private var labelTextures: [String: CGImage] = [:]
 
     init() {
         buildEnvironment()
@@ -430,6 +433,7 @@ final class TableScene {
         if game.phase == .notStarted { lastDeck = Set(0..<52) }
 
         updatePegs(game, animated: animated)
+        updateScoreLabels(game, animated: animated)
     }
 
     private func interleavedDealOrder(_ game: CribbageGame) -> [Card] {
@@ -565,5 +569,92 @@ final class TableScene {
             }
             pegScores[p] = current
         }
+    }
+
+    // MARK: Floating score labels
+
+    private func updateScoreLabels(_ game: CribbageGame, animated: Bool) {
+        for p in PlayerID.allCases {
+            let old = labelScores[p] ?? 0
+            let new = game.score(p)
+            labelScores[p] = new
+            // Only real gains during play: not a reset for a new game or a resumed save.
+            if animated, new > old {
+                showScoreLabel(points: new - old, for: p, atScore: new, animated: true)
+            }
+        }
+    }
+
+    /// Floats a "+N" label above the hole for `score`. With `animated: false` it is placed
+    /// statically mid-flight (used by the offscreen snapshot tool).
+    func showScoreLabel(points: Int, for player: PlayerID, atScore score: Int, animated: Bool) {
+        let image = labelTexture(points: points, player: player)
+        let height: CGFloat = 1.0
+        let plane = SCNPlane(width: height * CGFloat(image.width) / CGFloat(image.height), height: height)
+        let material = SCNMaterial()
+        material.diffuse.contents = image
+        material.lightingModel = .constant
+        material.isDoubleSided = true
+        material.readsFromDepthBuffer = false // always drawn in front of pegs and cards
+        material.writesToDepthBuffer = false
+        plane.materials = [material]
+
+        let label = SCNNode(geometry: plane)
+        label.renderingOrder = 100
+        label.castsShadow = false
+        let billboard = SCNBillboardConstraint()
+        billboard.freeAxes = .all
+        label.constraints = [billboard]
+        let start = BoardLayout.hole(player, score: score, peg: 0) + SIMD3(0, 0.95, 0)
+        boardNode.addChildNode(label)
+
+        guard animated else {
+            label.simdPosition = start + SIMD3(0, 0.3, 0)
+            return
+        }
+        // Appear as the peg lands, pop, drift upward and fade.
+        label.simdPosition = start
+        label.opacity = 0
+        label.simdScale = SIMD3(repeating: 0.5)
+        let pop = SCNAction.group([.fadeIn(duration: 0.12), .scale(to: 1.15, duration: 0.14)])
+        pop.timingMode = .easeOut
+        let settle = SCNAction.scale(to: 1.0, duration: 0.1)
+        let rise = SCNAction.moveBy(x: 0, y: 1.1, z: 0, duration: 1.5)
+        rise.timingMode = .easeOut
+        let fade = SCNAction.sequence([.wait(duration: 0.9), .fadeOut(duration: 0.6)])
+        label.runAction(.sequence([
+            .wait(duration: 0.62),
+            pop, settle,
+            .group([rise, fade]),
+            .removeFromParentNode(),
+        ]))
+    }
+
+    private func labelTexture(points: Int, player: PlayerID) -> CGImage {
+        let key = "\(player.rawValue)-\(points)"
+        if let cached = labelTextures[key] { return cached }
+        let text = "+\(points)"
+        let font = NSFont(name: "Georgia-Bold", size: 120) ?? .boldSystemFont(ofSize: 120)
+        let size = CGSize(width: points >= 10 ? 300 : 230, height: 160)
+        let image = CardArt.render(size) { ctx in
+            let color = Palette.color(player)
+            let outline = NSAttributedString(string: text, attributes: [
+                .font: font, .strokeColor: NSColor(white: 0.04, alpha: 0.9), .strokeWidth: 9,
+            ])
+            let fill = NSAttributedString(string: text, attributes: [
+                .font: font, .foregroundColor: color.blended(withFraction: 0.35, of: .white) ?? color,
+            ])
+            let bounds = fill.size()
+            let origin = CGPoint(x: (size.width - bounds.width) / 2, y: (size.height - bounds.height) / 2)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
+            ctx.setShadow(offset: CGSize(width: 0, height: -4), blur: 10, color: CGColor(gray: 0, alpha: 0.6))
+            outline.draw(at: origin)
+            ctx.setShadow(offset: .zero, blur: 0, color: nil)
+            fill.draw(at: origin)
+            NSGraphicsContext.restoreGraphicsState()
+        }
+        labelTextures[key] = image
+        return image
     }
 }
